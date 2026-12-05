@@ -546,6 +546,9 @@ export function V2Lead() {
               <button type="button" className="d-btn" onClick={() => setDoing('meeting')}>
                 <Icon name="calendar-days" />Meeting
               </button>
+              <Link to={`/v2/presentations?lead=${lead.id}`} className="d-btn">
+                <Icon name="file-bar-chart" />Presentation
+              </Link>
               <button
                 type="button"
                 className={closed ? 'd-btn d-won d-disabled' : 'd-btn d-won'}

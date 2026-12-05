@@ -24,6 +24,7 @@ import {
 import { clockIn, flagOf, originOf, whenToCall } from '../lib/dialling.js';
 import { SETTINGS_ROUTES } from './mock-settings.js';
 import { DASHBOARD_ROUTES } from './mock-dashboard.js';
+import { PRESENTATION_ROUTES } from './mock-presentations.js';
 import { previewLive } from './live.js';
 
 /**
@@ -1530,6 +1531,7 @@ const ROUTES: Route[] = [
   /* The settings pages' answers live in their own file; see the note there. */
   ...SETTINGS_ROUTES,
   ...DASHBOARD_ROUTES,
+  ...PRESENTATION_ROUTES,
 
   // --- auth ---------------------------------------------------------------
   { method: 'GET', pattern: /^\/api\/auth\/me$/, handler: () => {

@@ -2,6 +2,14 @@
 
 All notable changes to the homes.me CRM, newest first. One entry per build phase.
 
+## Client presentations in the CRM (`/v2/presentations`)
+
+5 December. Brings the custom PDF client presentation builder from `homes.me/studio/presentations` into the CRM (`Projects -> Presentations`, `/v2/presentations`, and one-tap `Presentation` on every lead page):
+
+- **Shared engine and history.** `/api/v2/presentations*` signs server-to-server requests to `homes.me/api/crm-presentations*` with `WEBSITE_FORM_HMAC_SECRET` (`CRM_WEBSITE_HMAC_SECRET` on the Worker). Brokers describe what a client needs in plain words, Claude on George's PC asks clarifying questions (`ask`), summarizes the deck (`confirm`), and renders the A4 landscape PDF (`build`) from verified catalog facts and Dubai Land Department sales records, carrying the broker's name, photo, phone, WhatsApp, and DLD broker number.
+- **Same workflow, PDFs, and client links.** Brokers manage their saved presentation phone/WhatsApp and photo in-page, open or download versioned PDFs through `/api/v2/presentations/:id/v:n.pdf`, and create or revoke unlisted `https://homes.me/presentations/{32-hex}` client share links. Opening `/v2/presentations?lead=:id` from a lead page offers a one-tap starter pre-filled with that buyer's name, project, unit type, and budget.
+- **Workflow B CI alignment.** `shouldContinue` checks stage, opt-out, and inbound replies first and stops unassigned leads only while manual Incoming assignment (`!autoAssign`) is active, and `closeUnresponsive` skips unassigned leads while closing assigned unresponsive leads at +96 hours.
+
 ## Audit fixes: Incoming guard, forwarded Meta leads, website answers, and agent privacy
 
 5 December. Five fixes from the CRM audit:

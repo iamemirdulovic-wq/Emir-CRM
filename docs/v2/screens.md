@@ -32,6 +32,7 @@ media query, not a second app. Where the design has a phone screen of its own
 | `project.html` | `/v2/projects/:id` | Done | `ProjectDetail` |
 | `manage-projects.html` | `/v2/projects/manage` | Done | `ManageProjects` |
 | `sales-offers.html` | `/v2/offers` | Done | — |
+| *(homes.me studio)* | `/v2/presentations`, `/v2/presentations/:id` | Done (custom client PDF presentations shared with `homes.me/studio/presentations`) | `Presentations` |
 | `team.html` | `/v2/team` | Done | `TeamDirectory`, `Dark_TeamDirectory` |
 | `profile.html` | `/v2/profile`, `/v2/me` (computer) · `/v2/team/:id` (a colleague) | Done — one page inside the settings shell, hero + shortcuts + the Personal info and Security tabs, with the real signed-in devices. No two-step switch and no monthly target: `docs/v2/questions-inbox.md`. A phone keeps the three prototypes | `Profile`, `Colleague`, `PersonalInfo`, `Security` |
 | `digital-card.html` | `/v2/card` | Done | `DigitalCard` |

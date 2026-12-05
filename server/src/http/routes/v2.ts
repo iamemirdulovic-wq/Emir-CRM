@@ -80,6 +80,11 @@ import {
 } from '../../v2/meetings.js';
 import { contentDisposition, decodeFilename } from './tasks.js';
 import { env } from '../../config/env.js';
+import {
+  deletePresentation, fetchPresentationPdf, getPresentation, listPresentations,
+  MAX_PRESENTATION_PHOTO_BYTES, replyInPresentation, savePresentationContact,
+  savePresentationPhoto, sharePresentation, startPresentation,
+} from '../../v2/presentations.js';
 
 /**
  * The v2 screens' own endpoints.
@@ -1899,5 +1904,121 @@ v2Router.get(
       return;
     }
     res.json(await ask({ id: user.id, role: user.role }, what as Ask));
+  }),
+);
+
+/* ── client presentations (homes.me/studio/presentations bridge) ───────── */
+
+const presentationSayLimit = rateLimit({
+  windowMs: 60_000,
+  max: 15,
+  keyFor: (req) => `present:${currentUser(req).id}`,
+  message: 'That is a lot of messages in a minute. Give it a moment.',
+});
+
+const presentationSaySchema = z.object({
+  text: z.string().min(1).max(4001),
+});
+
+const presentationContactSchema = z.object({
+  phone: z.string().max(40).default(''),
+  whatsapp: z.string().max(40).default(''),
+});
+
+v2Router.get(
+  '/presentations',
+  asyncHandler(async (req: Request, res: Response) => {
+    const lead = typeof req.query.lead === 'string' ? req.query.lead : null;
+    res.json(await listPresentations(currentUser(req), lead));
+  }),
+);
+
+v2Router.post(
+  '/presentations',
+  presentationSayLimit,
+  asyncHandler(async (req: Request, res: Response) => {
+    const { text } = presentationSaySchema.parse(req.body ?? {});
+    res.json(await startPresentation(currentUser(req), text));
+  }),
+);
+
+v2Router.post(
+  '/presentations/me',
+  asyncHandler(async (req: Request, res: Response) => {
+    const input = presentationContactSchema.parse(req.body ?? {});
+    res.json(await savePresentationContact(currentUser(req), input));
+  }),
+);
+
+v2Router.post(
+  '/presentations/me/photo',
+  asyncHandler(async (req: Request, res: Response) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of req) {
+      size += (chunk as Buffer).length;
+      if (size > MAX_PRESENTATION_PHOTO_BYTES) {
+        throw badRequest('The photo must be 5 MB at most.');
+      }
+      chunks.push(chunk as Buffer);
+    }
+    res.json(await savePresentationPhoto(
+      currentUser(req),
+      req.get('content-type') ?? '',
+      Buffer.concat(chunks),
+    ));
+  }),
+);
+
+v2Router.get(
+  '/presentations/:id/:file',
+  asyncHandler(async (req: Request, res: Response) => {
+    const fileMatch = /^v(\d+)\.pdf$/i.exec(String(req.params.file ?? ''));
+    if (!fileMatch) throw notFound('Presentation PDF not found');
+    const version = Number(fileMatch[1]);
+    const download = req.query.download === '1' || req.query.download === 'true';
+    const pdf = await fetchPresentationPdf(currentUser(req), String(req.params.id), version, download);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', pdf.contentDisposition);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Robots-Tag', 'noindex');
+    res.send(pdf.bytes);
+  }),
+);
+
+v2Router.get(
+  '/presentations/:id',
+  asyncHandler(async (req: Request, res: Response) => {
+    res.json(await getPresentation(currentUser(req), String(req.params.id)));
+  }),
+);
+
+v2Router.post(
+  '/presentations/:id/message',
+  presentationSayLimit,
+  asyncHandler(async (req: Request, res: Response) => {
+    const { text } = presentationSaySchema.parse(req.body ?? {});
+    res.json(await replyInPresentation(currentUser(req), String(req.params.id), text));
+  }),
+);
+
+v2Router.post(
+  '/presentations/:id/share',
+  asyncHandler(async (req: Request, res: Response) => {
+    res.json(await sharePresentation(currentUser(req), String(req.params.id), true));
+  }),
+);
+
+v2Router.delete(
+  '/presentations/:id/share',
+  asyncHandler(async (req: Request, res: Response) => {
+    res.json(await sharePresentation(currentUser(req), String(req.params.id), false));
+  }),
+);
+
+v2Router.delete(
+  '/presentations/:id',
+  asyncHandler(async (req: Request, res: Response) => {
+    res.json(await deletePresentation(currentUser(req), String(req.params.id)));
   }),
 );

@@ -1,0 +1,624 @@
+/*
+ * Client presentations inside CRM v2 (/v2/presentations).
+ *
+ * Built with the same workflow, chat thread, PDF version cards, client share
+ * bar, and advisor details panel as homes.me/studio/presentations, styled on
+ * v2-tokens.css so light and dark modes stay crisp.
+ */
+
+.v2-pr-page {
+  display: grid;
+  grid-template-columns: 268px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  max-width: 1240px;
+  padding-bottom: 32px;
+}
+
+.v2-pr-page a,
+.v2-pr-page a:hover {
+  text-decoration: none;
+}
+
+/* ---------- Left rail: New presentation + saved chats ---------- */
+
+.v2-pr-rail {
+  position: sticky;
+  top: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: var(--shadow-1);
+}
+
+.v2-pr-new-btn {
+  width: 100%;
+  justify-content: center;
+  gap: 8px;
+}
+
+.v2-pr-rail-head {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  padding: 4px 8px 0;
+}
+
+.v2-pr-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: calc(100vh - 210px);
+  overflow-y: auto;
+}
+
+.v2-pr-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: var(--r-ctl);
+  color: var(--ink-2);
+  font-size: 13.5px;
+  line-height: 1.35;
+  border: 1px solid transparent;
+  transition: background 140ms var(--ease), color 140ms var(--ease), border-color 140ms var(--ease);
+}
+
+.v2-pr-item:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.v2-pr-item.is-active {
+  background: var(--accent-soft);
+  border-color: rgba(255, 90, 46, 0.28);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.v2-pr-item-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  flex: 1;
+}
+
+.v2-pr-item-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.v2-pr-dot-working {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--amber);
+}
+
+.v2-pr-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  color: var(--ink-2);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.v2-pr-item.is-active .v2-pr-badge {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.v2-pr-none {
+  margin: 0;
+  padding: 6px 8px;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+/* ---------- Main column ---------- */
+
+.v2-pr-main {
+  min-width: 0;
+  max-width: 880px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.v2-pr-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.v2-pr-top h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.v2-pr-lede {
+  margin: 6px 0 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--ink-2);
+  max-width: 720px;
+}
+
+.v2-pr-delete-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+/* ---------- Lead context banner & starter chips ---------- */
+
+.v2-pr-lead-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.v2-pr-lead-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.v2-pr-lead-info strong {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.v2-pr-lead-info span {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+.v2-pr-lead-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.v2-pr-starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.v2-pr-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line-2);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color 140ms var(--ease), color 140ms var(--ease), background 140ms var(--ease);
+}
+
+.v2-pr-chip:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+  background: var(--surface-2);
+}
+
+/* ---------- Status notices ---------- */
+
+.v2-pr-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 15px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+
+.v2-pr-notice.is-warn {
+  background: var(--amber-soft);
+  border-color: rgba(232, 155, 12, 0.3);
+  color: var(--ink);
+}
+
+.v2-pr-notice.is-err {
+  background: var(--red-soft);
+  border-color: rgba(229, 72, 77, 0.35);
+  color: var(--red-ink);
+}
+
+.v2-pr-pill-warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  background: var(--amber);
+  color: #141317;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ---------- Chat thread & PDF version cards ---------- */
+
+.v2-pr-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 2px 0;
+}
+
+.v2-pr-msg {
+  max-width: 86%;
+  padding: 13px 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  align-self: flex-start;
+  box-shadow: var(--shadow-1);
+}
+
+.v2-pr-msg.is-you {
+  align-self: flex-end;
+  background: var(--accent-soft);
+  border-color: rgba(255, 90, 46, 0.28);
+}
+
+.v2-pr-msg.is-err {
+  border-color: var(--red);
+}
+
+.v2-pr-msg.is-wait {
+  color: var(--ink-3);
+  border-style: dashed;
+  background: var(--surface-2);
+  box-shadow: none;
+}
+
+.v2-pr-msg-text {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.v2-pr-msg.is-wait .v2-pr-msg-text {
+  color: var(--ink-2);
+}
+
+.v2-pr-msg-meta {
+  display: block;
+  margin-top: 7px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.v2-pr-pdf {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+
+.v2-pr-pdf strong {
+  font-size: 14.5px;
+  color: var(--ink);
+}
+
+.v2-pr-pdf small {
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+.v2-pr-pdf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* ---------- Client share link panel ---------- */
+
+.v2-pr-share {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.v2-pr-share-head {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+
+.v2-pr-share-head strong {
+  color: var(--ink);
+  margin-right: 6px;
+}
+
+.v2-pr-share-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.v2-pr-share-input {
+  flex: 1 1 280px;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: var(--r-ctl);
+  border: 1px solid var(--line-2);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+
+/* ---------- Composer ---------- */
+
+.v2-pr-compose {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-1);
+}
+
+.v2-pr-compose textarea {
+  width: 100%;
+  min-height: 92px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--line-2);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 14.5px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.v2-pr-compose textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.v2-pr-compose-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.v2-pr-compose-hint {
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+/* ---------- Broker details panel ---------- */
+
+.v2-pr-me {
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.v2-pr-me summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.v2-pr-me summary::-webkit-details-marker {
+  display: none;
+}
+
+.v2-pr-face {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  color: var(--ink-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex: none;
+}
+
+.v2-pr-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.v2-pr-me-who {
+  display: grid;
+  line-height: 1.3;
+  min-width: 0;
+}
+
+.v2-pr-me-who strong {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.v2-pr-me-who small {
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+.v2-pr-me-note {
+  margin-left: auto;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  text-align: right;
+}
+
+.v2-pr-me-note.is-missing {
+  color: var(--amber-ink);
+}
+
+.v2-pr-me-body {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 12px;
+}
+
+.v2-pr-me-copy {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.v2-pr-me-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.v2-pr-me-field {
+  display: grid;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  flex: 1 1 170px;
+}
+
+.v2-pr-me-field input {
+  height: 38px;
+  padding: 0 11px;
+  border-radius: var(--r-ctl);
+  border: 1px solid var(--line-2);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 13.5px;
+}
+
+.v2-pr-me-field input:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.v2-pr-upload-label {
+  cursor: pointer;
+}
+
+/* ---------- Toast ---------- */
+
+.v2-pr-toast {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 90;
+  padding: 10px 15px;
+  border-radius: 12px;
+  background: var(--hero);
+  color: var(--hero-ink);
+  border: 1px solid var(--hero-line);
+  box-shadow: var(--shadow-2);
+  font-size: 13.5px;
+}
+
+.v2-pr-toast.is-err {
+  background: var(--red-soft);
+  color: var(--red-ink);
+  border-color: var(--red);
+}
+
+/* ---------- Responsive (tablet & phone) ---------- */
+
+@media (max-width: 960px) {
+  .v2-pr-page {
+    grid-template-columns: 1fr;
+  }
+
+  .v2-pr-rail {
+    position: static;
+  }
+
+  .v2-pr-list {
+    max-height: 180px;
+  }
+}
+
+@media (max-width: 767px) {
+  .v2-pr-page {
+    padding: 0 14px 28px;
+    gap: 12px;
+  }
+
+  .v2-pr-top h1.is-home-title {
+    display: none;
+  }
+
+  .v2-pr-msg {
+    max-width: 100%;
+  }
+
+  .v2-pr-me-note {
+    display: none;
+  }
+
+  .v2-pr-toast {
+    left: 14px;
+    right: 14px;
+    bottom: 18px;
+  }
+}

@@ -11,6 +11,7 @@ import { templateNameFor } from '../messaging/templates/library.js';
 import { findVerifiedProject, formatAed } from '../services/projects.js';
 import { moveStage } from '../services/opportunities.js';
 import { cancelRuns, findRunningRun, startRun, setStep, completeRun } from './runs.js';
+import { routingSettings } from '../routing/settings.js';
 import { companyDetails, displayName } from '../config/company.js';
 
 /**
@@ -62,9 +63,6 @@ export async function shouldContinue(contactId: string, opportunityId: string): 
      lead nobody could see any more (Yuliia, Nov 2026). */
   if (opportunity.deleted_at) return { ok: false, reason: 'lead_deleted' };
   if (opportunity.status !== 'open') return { ok: false, reason: 'opportunity_closed' };
-  /* While manual assignment holds a lead in Incoming with no agent, do not
-     fake outreach or count down toward auto-closing it before anyone owns it. */
-  if (opportunity.owner_user_id === null) return { ok: false, reason: 'unassigned' };
   if (opportunity.stage_key !== 'new_lead' && opportunity.stage_key !== 'attempted_contact') {
     return { ok: false, reason: 'stage_moved_past_attempted_contact' };
   }
@@ -78,6 +76,11 @@ export async function shouldContinue(contactId: string, opportunityId: string): 
   if (contact.dnc === 1) return { ok: false, reason: 'opted_out' };
   // Any reply at all cancels the sequence.
   if (contact.last_inbound_at) return { ok: false, reason: 'lead_replied' };
+  /* While manual assignment holds a lead in Incoming with no agent, do not
+     fake outreach or count down toward auto-closing it before anyone owns it. */
+  if (opportunity.owner_user_id === null && !(await routingSettings()).autoAssign) {
+    return { ok: false, reason: 'unassigned' };
+  }
 
   return { ok: true };
 }
@@ -279,13 +282,13 @@ async function step3d(contactId: string, opportunityId: string): Promise<Workflo
 
 /** +96 hours: mark Lost (unresponsive) and move to long-term nurture. */
 async function closeUnresponsive(contactId: string, opportunityId: string): Promise<WorkflowBResult> {
-  const current = await queryOne<{ stage_key: string; last_contact_at: Date | null }>(
-    'SELECT stage_key, last_contact_at FROM opportunities WHERE id = ?',
+  const current = await queryOne<{ owner_user_id: string | null }>(
+    'SELECT owner_user_id FROM opportunities WHERE id = ?',
     [opportunityId],
   );
-  if (current && current.stage_key === 'new_lead' && !current.last_contact_at) {
-    logger.info('workflow B skipped closing a lead nobody ever contacted', { opportunityId });
-    return { step: 'close_unresponsive', action: 'skipped', reason: 'never_contacted' };
+  if (current && current.owner_user_id === null) {
+    logger.info('workflow B skipped closing an unassigned lead', { opportunityId });
+    return { step: 'close_unresponsive', action: 'skipped', reason: 'unassigned' };
   }
 
   await moveStage({

@@ -666,7 +666,7 @@ const MENU_BLOCKS: { label: string; ownerOnly?: boolean; routes: (string | NavIt
     routes: [
       '/v2/tasks?tab=follow-ups', '/v2/transfers', '/v2/pipeline', '/v2/inbox',
       '/v2/calendar', '/v2/tasks', '/v2/projects', '/v2/ai', '/v2/calling',
-      '/v2/email', '/v2/templates', '/v2/offers',
+      '/v2/email', '/v2/templates', '/v2/offers', '/v2/presentations',
     ],
   },
   {

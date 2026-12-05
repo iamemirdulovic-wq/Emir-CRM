@@ -85,6 +85,7 @@ const OWNER_GROUPS: NavGroup[] = [
     items: [
       { to: '/v2/projects', label: 'Projects', icon: 'building' },
       { to: '/v2/offers', label: 'Sales offers', icon: 'file-text' },
+      { to: '/v2/presentations', label: 'Presentations', icon: 'file-bar-chart' },
     ],
   },
   {
@@ -132,6 +133,7 @@ const AGENT_GROUPS: NavGroup[] = [
     items: [
       { to: '/v2/projects', label: 'Projects', icon: 'building' },
       { to: '/v2/offers', label: 'Sales offers', icon: 'file-text' },
+      { to: '/v2/presentations', label: 'Presentations', icon: 'file-bar-chart' },
     ],
   },
   {

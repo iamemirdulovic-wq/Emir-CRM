@@ -54,6 +54,7 @@ import { V2Ai } from './v2/Ai.js';
 import { V2Automations } from './v2/Automations.js';
 import { V2AgentReport } from './v2/AgentReport.js';
 import { V2Offers } from './v2/Offers.js';
+import { V2Presentations } from './v2/Presentations.js';
 import { V2ManageProjects } from './v2/ManageProjects.js';
 import { V2Card } from './v2/Card.js';
 import { V2Messaging } from './v2/Messaging.js';
@@ -213,6 +214,8 @@ export function App() {
           <Route path="/v2/projects/manage" element={<OwnerOnly><V2ManageProjects /></OwnerOnly>} />
           <Route path="/v2/projects/:id" element={<V2Project />} />
           <Route path="/v2/offers" element={<V2Offers />} />
+          <Route path="/v2/presentations" element={<V2Presentations />} />
+          <Route path="/v2/presentations/:id" element={<V2Presentations />} />
           {/* The agent's own business card, from `digital-card.html`. */}
           <Route path="/v2/card" element={<V2Card />} />
           {/* The messaging funnel, beside Activity in `messaging-report.html`. */}

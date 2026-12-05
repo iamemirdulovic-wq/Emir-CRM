@@ -18,6 +18,7 @@ const state = vi.hoisted(() => ({
   } as Record<string, unknown>,
   movedStages: [] as Array<Record<string, unknown>>,
   insertedTasks: [] as Array<unknown[]>,
+  autoAssign: false,
 }));
 
 vi.mock('../db/client.js', async (importOriginal) => ({
@@ -85,6 +86,10 @@ vi.mock('../config/company.js', () => ({
   displayName: vi.fn(() => 'Emigeo Homes'),
 }));
 
+vi.mock('../routing/settings.js', () => ({
+  routingSettings: vi.fn(async () => ({ autoAssign: state.autoAssign })),
+}));
+
 const { shouldContinue, runWorkflowBStep } = await import('../workflows/workflow-b.js');
 const { normalizeWebsiteLead } = await import('./sources/website.js');
 const { parseBudgetBand, parseTimeline } = await import('./parse.js');
@@ -110,6 +115,7 @@ describe('CRM audit fixes: Workflow B, Meta forwarding, and thank-you answers', 
       last_inbound_at: null,
       deleted_at: null,
     };
+    state.autoAssign = false;
     state.movedStages = [];
     state.insertedTasks = [];
     state.whatsappOutcome = {
@@ -126,9 +132,11 @@ describe('CRM audit fixes: Workflow B, Meta forwarding, and thank-you answers', 
     };
   });
 
-  it('stops Workflow B while a lead waits unassigned in Incoming', async () => {
+  it('stops Workflow B while a lead waits unassigned in manual-assignment Incoming, and allows auto-assign test leads', async () => {
     state.opportunity = { ...state.opportunity, owner_user_id: null };
     expect(await shouldContinue('c1', 'o1')).toEqual({ ok: false, reason: 'unassigned' });
+    state.autoAssign = true;
+    expect(await shouldContinue('c1', 'o1')).toEqual({ ok: true });
   });
 
   it('does not move a lead to Attempted Contact when neither WhatsApp nor email actually sent', async () => {
@@ -137,11 +145,17 @@ describe('CRM audit fixes: Workflow B, Meta forwarding, and thank-you answers', 
     expect(state.movedStages, 'must not fake Attempted Contact when nothing was sent').toEqual([]);
   });
 
-  it('does not auto-close a never-contacted New Lead as unresponsive at +96h', async () => {
-    state.opportunity = { ...state.opportunity, stage_key: 'new_lead', last_contact_at: null };
-    const res = await runWorkflowBStep({ contactId: 'c1', opportunityId: 'o1', step: 'close_unresponsive' });
-    expect(res.action).toBe('skipped');
+  it('does not auto-close an unassigned Incoming lead as unresponsive at +96h, while closing an assigned lead', async () => {
+    state.autoAssign = true;
+    state.opportunity = { ...state.opportunity, owner_user_id: null };
+    const skipped = await runWorkflowBStep({ contactId: 'c1', opportunityId: 'o1', step: 'close_unresponsive' });
+    expect(skipped.action).toBe('skipped');
     expect(state.movedStages).toEqual([]);
+
+    state.opportunity = { ...state.opportunity, owner_user_id: 'u1', stage_key: 'new_lead', last_contact_at: null };
+    const closed = await runWorkflowBStep({ contactId: 'c1', opportunityId: 'o1', step: 'close_unresponsive' });
+    expect(closed.action).toBe('closed');
+    expect(state.movedStages.length).toBe(1);
   });
 
   it('preserves meta_lead_ads source and meta_lead_id on Meta Instant Form leads forwarded by homes.me', async () => {

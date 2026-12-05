@@ -167,6 +167,7 @@ const DOING: Array<{ path: string; word: string }> = [
   { path: '/v2/calendar', word: 'In the calendar' },
   { path: '/v2/projects', word: 'In the projects' },
   { path: '/v2/offers', word: 'On a sales offer' },
+  { path: '/v2/presentations', word: 'On a presentation' },
   { path: '/v2/transfers', word: 'On a transfer' },
   { path: '/v2/wall', word: 'On the team wall' },
   { path: '/v2/team', word: 'Looking at the team' },
