@@ -8,7 +8,9 @@ import { execute, query, queryOne, withRetryingTransaction } from '../../db/clie
 import { badRequest, notFound } from '../../lib/errors.js';
 import { writeAudit } from '../../audit/audit.js';
 import { acceptLead, recordAssignment } from '../../routing/assignments.js';
+import { emailAgentAboutLead } from '../../routing/new-lead-email.js';
 import { armSlaTimer } from '../../workflows/workflow-a.js';
+import { armWorkflowB } from '../../workflows/workflow-b.js';
 import { routingSettings, saveRoutingSettings } from '../../routing/settings.js';
 import { notify } from '../../messaging/notify.js';
 import { logger, errorContext } from '../../lib/logger.js';
@@ -315,10 +317,19 @@ incomingRouter.post(
 
       if (done) {
         assigned.push(opportunityId);
+        await armWorkflowB(done, opportunityId)
+          .catch((err: unknown) => logger.warn('could not arm workflow B on assign', errorContext(err)));
         /* Only when asked for. See `urgent` on the schema above. */
         if (urgent === true) {
           await armSlaTimer({ opportunityId, contactId: done, assignedUserId: agentUserId, phase: 'accept', force: true })
             .catch((err: unknown) => logger.warn('could not arm the accept timer', errorContext(err)));
+        }
+        if (opportunityIds.length === 1) {
+          void emailAgentAboutLead({
+            contactId: done,
+            opportunityId,
+            agentUserId,
+          }).catch((err: unknown) => logger.warn('agent lead email failed on assign', errorContext(err)));
         }
         /* Recorded, then pushed. A phone that was face-down must not be the
            reason an agent never learns a lead is theirs. */

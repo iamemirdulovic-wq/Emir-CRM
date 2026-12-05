@@ -46,8 +46,13 @@ export type WorkflowBResult = {
 
 /** Should this sequence still be running? */
 export async function shouldContinue(contactId: string, opportunityId: string): Promise<{ ok: boolean; reason?: string }> {
-  const opportunity = await queryOne<{ status: string; stage_key: string; deleted_at: Date | null }>(
-    'SELECT status, stage_key, deleted_at FROM opportunities WHERE id = ?',
+  const opportunity = await queryOne<{
+    status: string;
+    stage_key: string;
+    owner_user_id?: string | null;
+    deleted_at: Date | null;
+  }>(
+    'SELECT status, stage_key, owner_user_id, deleted_at FROM opportunities WHERE id = ?',
     [opportunityId],
   );
   if (!opportunity) return { ok: false, reason: 'opportunity_gone' };
@@ -57,6 +62,9 @@ export async function shouldContinue(contactId: string, opportunityId: string): 
      lead nobody could see any more (Yuliia, Nov 2026). */
   if (opportunity.deleted_at) return { ok: false, reason: 'lead_deleted' };
   if (opportunity.status !== 'open') return { ok: false, reason: 'opportunity_closed' };
+  /* While manual assignment holds a lead in Incoming with no agent, do not
+     fake outreach or count down toward auto-closing it before anyone owns it. */
+  if (opportunity.owner_user_id === null) return { ok: false, reason: 'unassigned' };
   if (opportunity.stage_key !== 'new_lead' && opportunity.stage_key !== 'attempted_contact') {
     return { ok: false, reason: 'stage_moved_past_attempted_contact' };
   }
@@ -175,10 +183,15 @@ async function step2h(contactId: string, opportunityId: string): Promise<Workflo
     bodyPreview: `Follow-up (2h) about ${projectLabel}`,
   });
 
-  await createCallTask(contactId, opportunityId, ctx.agentUserId, 'Call the lead — no response after 2 hours', 'high');
-  await markAttempted(contactId, opportunityId);
+  const outcome = await handleSendResult('followup_2h', result, contactId, opportunityId, 'followup_2h');
+  if (outcome.action !== 'deferred') {
+    await createCallTask(contactId, opportunityId, ctx.agentUserId, 'Call the lead - no response after 2 hours', 'high');
+  }
+  if (outcome.action === 'sent') {
+    await markAttempted(contactId, opportunityId);
+  }
 
-  return handleSendResult('followup_2h', result, contactId, opportunityId, 'followup_2h');
+  return outcome;
 }
 
 /** +24 hours: followup_24h with the verified starting price, plus a project email. */
@@ -266,6 +279,15 @@ async function step3d(contactId: string, opportunityId: string): Promise<Workflo
 
 /** +96 hours: mark Lost (unresponsive) and move to long-term nurture. */
 async function closeUnresponsive(contactId: string, opportunityId: string): Promise<WorkflowBResult> {
+  const current = await queryOne<{ stage_key: string; last_contact_at: Date | null }>(
+    'SELECT stage_key, last_contact_at FROM opportunities WHERE id = ?',
+    [opportunityId],
+  );
+  if (current && current.stage_key === 'new_lead' && !current.last_contact_at) {
+    logger.info('workflow B skipped closing a lead nobody ever contacted', { opportunityId });
+    return { step: 'close_unresponsive', action: 'skipped', reason: 'never_contacted' };
+  }
+
   await moveStage({
     opportunityId,
     to: 'lost',
@@ -349,10 +371,10 @@ async function handleSendResult(
     return { step, action: 'skipped', reason: result.blocked.reason };
   }
 
-  // The provider rejected it — most often Meta's marketing limits. Email instead.
+  // The provider rejected it, most often Meta's marketing limits. Email instead.
   logger.info('WhatsApp follow-up failed; falling back to email', { opportunityId, step, templateBase });
   const ctx = await leadContext(contactId, opportunityId);
-  await sendEmail({
+  const emailResult = await sendEmail({
     contactId,
     opportunityId,
     automated: true,
@@ -363,7 +385,10 @@ async function handleSendResult(
       `Reply here and I will send the details straight away.\n\n${ctx.agentName}\n`
       + `${displayName(await companyDetails())}`,
   });
-  return { step, action: 'sent', reason: 'whatsapp_failed_email_fallback' };
+  if ('sent' in emailResult && emailResult.sent) {
+    return { step, action: 'sent', reason: 'whatsapp_failed_email_fallback' };
+  }
+  return { step, action: 'skipped', reason: 'whatsapp_and_email_unavailable' };
 }
 
 async function createCallTask(
@@ -413,4 +438,24 @@ export async function stopSequence(contactId: string, reason: string): Promise<v
   if (cancelled > 0) {
     logger.info('workflow B stopped', { contactId, reason, cancelledJobs: cancelled });
   }
+}
+
+/** Arm Workflow B's 2-hour follow-up once an open New Lead has an agent. */
+export async function armWorkflowB(contactId: string, opportunityId: string): Promise<void> {
+  const current = await queryOne<{ status: string; stage_key: string; source: string | null }>(
+    'SELECT status, stage_key, source FROM opportunities WHERE id = ?',
+    [opportunityId],
+  );
+  if (!current || current.status !== 'open' || current.stage_key !== 'new_lead') return;
+  if (current.source === 'csv_import') return;
+  await enqueue(
+    'workflow.b.step',
+    { opportunityId, contactId, step: 'followup_2h' },
+    {
+      priority: 5,
+      runAt: new Date(Date.now() + hours(2)),
+      dedupeKey: `wf-b:${opportunityId}:followup_2h`,
+      contactId,
+    },
+  );
 }

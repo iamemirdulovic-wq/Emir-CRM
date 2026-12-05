@@ -2,6 +2,15 @@
 
 All notable changes to the homes.me CRM, newest first. One entry per build phase.
 
+## Audit fixes: Incoming guard, forwarded Meta leads, website answers, and agent privacy
+
+5 December. Five fixes from the CRM audit:
+
+- **Workflow B waits until an agent owns the lead, and never fakes outreach.** While manual assignment holds a new lead in Incoming (`owner_user_id IS NULL`), Workflow A no longer schedules the 2-hour follow-up, and `shouldContinue` stops any queued step. Assigning or taking a lead from Incoming arms Workflow B from that moment. At +2 hours, `markAttempted` runs only when a real WhatsApp or fallback email was actually sent, never when both providers are off, and +96 hours skips auto-closing a lead that nobody ever contacted.
+- **Forwarded Meta Instant Form leads keep `meta_lead_ads` and `meta_lead_id`.** `homes.me` forwards Instant Form leads to `/webhooks/website`; `normalizeWebsiteLead` now records `source = 'meta_lead_ads'`, stores `meta_lead_id`, `ad_id`, `ad_name`, `form_name`, `developer` and `preferred_location`, synthesizes `fbc` from `fbclid` on website clicks, and surfaces forwarded Meta volume in `Settings -> Connections`.
+- **Post-form thank-you answers (`POST /webhooks/website-answers`).** Enriches the buyer's open opportunity with the budget band and purchase timeline chosen on the thank-you panel (`Before launch`, `At launch`, `Within 30 days`, `Just researching`, `AED 10M and up`, `AED 30M and up`) and re-scores the lead without opening a duplicate inquiry.
+- **Incoming security, notifications, and migration `0043`.** `GET /api/v2/incoming` strips raw client phone numbers for `role === 'agent'`; `shareLeads` records `lead_assignments`, arms the action SLA timer and Workflow B, and sends high-priority agent alerts; migration `0043` deactivates the dummy `Test Agents` (`dev@homes.me`) user, repairs forwarded Meta leads and pipe-suffixed project names, and reopens unassigned Incoming leads prematurely touched by Workflow B.
+
 ## Settings → Connections
 
 27 November. Emir, straight after connecting Meta: *"we can see our CRM is

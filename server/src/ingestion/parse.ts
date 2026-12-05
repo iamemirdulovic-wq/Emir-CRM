@@ -24,11 +24,11 @@ export function parsePaymentMethod(value: string | null | undefined): PaymentMet
 export function parseTimeline(value: string | null | undefined): Timeline {
   if (!value) return 'unknown';
   const v = norm(value);
-  if (/immediate|asap|now|ready|urgent|this month|فور|حالا|الان/.test(v)) return 'immediate';
+  if (/immediate|asap|now|ready|urgent|this month|within 30 days|within a month|before launch|at launch|فور|حالا|الان/.test(v)) return 'immediate';
   if (/1\s*-\s*3|within 3|next 3|1 to 3|three months|3 months|شهر|ثلاثة اشهر/.test(v)) return '1_3_months';
   if (/3\s*-\s*6|within 6|3 to 6|six months|6 months|ستة اشهر/.test(v)) return '3_6_months';
   if (/6\s*-\s*12|within a year|within 12|6 to 12|12 months|سنة/.test(v)) return '6_12_months';
-  if (/12\+|more than a year|over a year|1\+ year|next year|later|just looking|browsing|اكثر من سنة/.test(v)) return '12_plus';
+  if (/12\+|more than a year|over a year|1\+ year|next year|later|just looking|just researching|researching|browsing|اكثر من سنة/.test(v)) return '12_plus';
   return 'unknown';
 }
 
@@ -75,7 +75,7 @@ export function parseBudgetBand(value: string | null | undefined): { min: number
   if (numbers.length === 0) return { min: null, max: null };
 
   const isUpTo = /up to|under|below|less than|max|حتى|اقل من/.test(v);
-  const isFrom = /\+|above|over|more than|plus|from|starting|فوق|اكثر من/.test(v);
+  const isFrom = /\+|and up|above|over|more than|plus|from|starting|فوق|اكثر من/.test(v);
 
   if (numbers.length === 1) {
     const only = numbers[0] as number;

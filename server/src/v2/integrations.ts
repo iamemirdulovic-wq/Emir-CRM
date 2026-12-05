@@ -259,12 +259,14 @@ export async function integrations(exec: Executor = getPool()): Promise<Integrat
           title: 'Facebook & Instagram lead forms',
           what: 'A person fills in your ad form and lands here within seconds.',
         },
-        Boolean(cfg.META_APP_SECRET),
+        Boolean(cfg.META_APP_SECRET || (cfg.WEBSITE_FORM_HMAC_SECRET && meta.lastAt)),
         meta,
         'Add META_APP_SECRET and the page token, then point the webhook at this CRM.',
       ),
       stuck,
-      Boolean(cfg.META_SYSTEM_USER_TOKEN ?? cfg.META_PAGE_ACCESS_TOKEN),
+      cfg.META_APP_SECRET
+        ? Boolean(cfg.META_SYSTEM_USER_TOKEN ?? cfg.META_PAGE_ACCESS_TOKEN)
+        : Boolean(cfg.META_SYSTEM_USER_TOKEN ?? cfg.META_PAGE_ACCESS_TOKEN ?? (cfg.WEBSITE_FORM_HMAC_SECRET && meta.lastAt)),
     ),
     fromInbound(
       {

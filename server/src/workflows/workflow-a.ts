@@ -526,17 +526,19 @@ async function scheduleAsyncWork(input: WorkflowAInput, assignedUserId: string |
     { priority: 6, dedupeKey: `capi:${input.opportunityId}:valid_lead`, contactId: input.contactId },
   );
 
-  // Workflow B's first step, two hours out.
-  await enqueue(
-    'workflow.b.step',
-    { opportunityId: input.opportunityId, contactId: input.contactId, step: 'followup_2h' },
-    {
-      priority: 5,
-      runAt: new Date(Date.now() + 2 * 60 * 60 * 1000),
-      dedupeKey: `wf-b:${input.opportunityId}:followup_2h`,
-      contactId: input.contactId,
-    },
-  );
+  // Workflow B's first step, two hours out, only once an agent owns the lead.
+  if (assignedUserId) {
+    await enqueue(
+      'workflow.b.step',
+      { opportunityId: input.opportunityId, contactId: input.contactId, step: 'followup_2h' },
+      {
+        priority: 5,
+        runAt: new Date(Date.now() + 2 * 60 * 60 * 1000),
+        dedupeKey: `wf-b:${input.opportunityId}:followup_2h`,
+        contactId: input.contactId,
+      },
+    );
+  }
 
   // The clock on accepting it. Its length is a setting the owner controls.
   if (assignedUserId) {

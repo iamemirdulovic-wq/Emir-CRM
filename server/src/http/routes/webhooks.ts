@@ -16,12 +16,18 @@ import { extractLeadgenNotifications } from '../../ingestion/sources/meta.js';
 import { parseWhatsAppWebhook } from '../../ingestion/sources/whatsapp.js';
 import { googleLeadSchema, normalizeGoogleLead } from '../../ingestion/sources/google.js';
 import {
+  isForwardedMetaLead,
   isSpam,
   normalizeWebsiteLead,
   verifyRecaptcha,
   websiteExternalId,
   websiteFormSchema,
 } from '../../ingestion/sources/website.js';
+import {
+  applyWebsiteAnswers,
+  websiteAnswersExternalId,
+  websiteAnswersSchema,
+} from '../../ingestion/sources/website-answers.js';
 import {
   SITE,
   consentUnknown,
@@ -247,7 +253,7 @@ webhookRouter.post(
     }
 
     const event = await recordInboundEvent({
-      source: 'website',
+      source: isForwardedMetaLead(payload) ? 'meta_lead_ads' : 'website',
       externalId: websiteExternalId(payload),
       payload: req.body,
       signatureValid: true,
@@ -270,6 +276,56 @@ webhookRouter.post(
         await markEventProcessed(event.id, { contactId: result.contactId, opportunityId: result.opportunityId });
       } catch (err) {
         logger.error('website lead processing failed', errorContext(err));
+        await markEventFailed(event.id, err);
+      }
+    });
+  }),
+);
+
+webhookRouter.post(
+  '/website-answers',
+  asyncHandler(async (req: Request, res: Response) => {
+    const cfg = env();
+    if (!cfg.WEBSITE_FORM_HMAC_SECRET) {
+      res.status(503).json({ error: { code: 'not_configured', message: 'Website form intake is not configured' } });
+      return;
+    }
+    const authenticated = verifyHmacSignature(
+      rawBodyOf(req),
+      req.get('x-signature') ?? req.get('x-hub-signature-256'),
+      cfg.WEBSITE_FORM_HMAC_SECRET,
+    );
+    if (!authenticated) {
+      logger.warn('rejected unauthenticated website answers submission');
+      res.status(401).json({ error: { code: 'unauthorized', message: 'Invalid form signature' } });
+      return;
+    }
+
+    const payload = websiteAnswersSchema.parse(req.body);
+    const event = await recordInboundEvent({
+      source: 'website',
+      externalId: websiteAnswersExternalId(payload),
+      payload: req.body,
+      signatureValid: true,
+    });
+
+    res.status(202).json({ ok: true });
+
+    processAfterResponse(res, async () => {
+      if (event.duplicate) return;
+      try {
+        await markEventProcessing(event.id);
+        const applied = await applyWebsiteAnswers(payload);
+        if (applied.matched) {
+          await markEventProcessed(event.id, {
+            ...(applied.contactId ? { contactId: applied.contactId } : {}),
+            ...(applied.opportunityId ? { opportunityId: applied.opportunityId } : {}),
+          });
+        } else {
+          await markEventIgnored(event.id, 'no matching open opportunity found for thank-you answers');
+        }
+      } catch (err) {
+        logger.error('website answers processing failed', errorContext(err));
         await markEventFailed(event.id, err);
       }
     });

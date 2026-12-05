@@ -83,7 +83,7 @@ export async function sendCapiEvent(input: {
   if (!row) return { sent: false, skipped: 'opportunity_not_found' };
 
   // Only leads that came from Meta can be reported back to Meta.
-  const isMetaSourced = Boolean(row.meta_lead_id || row.ctwa_clid || row.source.startsWith('meta_'));
+  const isMetaSourced = Boolean(row.meta_lead_id || row.ctwa_clid || row.fbc || row.source.startsWith('meta_'));
   if (!isMetaSourced) {
     await recordConversion(input, 'skipped', null, 'not a Meta-sourced lead');
     return { sent: false, skipped: 'not_meta_sourced' };

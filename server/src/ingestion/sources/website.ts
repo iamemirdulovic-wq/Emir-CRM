@@ -21,6 +21,8 @@ export const websiteFormSchema = z
     email: z.string().optional(),
     message: z.string().optional(),
     project: z.string().optional(),
+    developer: z.string().optional(),
+    location: z.string().optional(),
     city: z.string().optional(),
     budget: z.string().optional(),
     unit_type: z.string().optional(),
@@ -31,6 +33,7 @@ export const websiteFormSchema = z
     consent_text: z.string().optional(),
     page_url: z.string().optional(),
     referrer: z.string().optional(),
+    source: z.enum(['website', 'meta_lead_ads']).optional(),
     utm_source: z.string().optional(),
     utm_medium: z.string().optional(),
     utm_campaign: z.string().optional(),
@@ -38,12 +41,17 @@ export const websiteFormSchema = z
     campaign_name: z.string().optional(),
     /** The ad group's name when the site knows it (homes.me names its Google Ads ad group IDs). */
     adgroup_name: z.string().optional(),
+    ad_id: z.string().optional(),
+    ad_name: z.string().optional(),
     utm_term: z.string().optional(),
     utm_content: z.string().optional(),
     gclid: z.string().optional(),
+    fbclid: z.string().optional(),
     fbp: z.string().optional(),
     fbc: z.string().optional(),
     form_id: z.string().optional(),
+    form_name: z.string().optional(),
+    meta_lead_id: z.string().optional(),
     submitted_at: z.string().optional(),
     /** Anti-spam: a field only a bot would fill in. */
     website: z.string().optional(),
@@ -57,7 +65,18 @@ export type WebsiteFormPayload = z.infer<typeof websiteFormSchema>;
  * Website posts have no natural id, so derive a stable one from the submission
  * itself. Two identical submissions in the same minute are the same event.
  */
+export function isForwardedMetaLead(payload: WebsiteFormPayload): boolean {
+  if (payload.meta_lead_id && payload.meta_lead_id.trim()) return true;
+  if (payload.source === 'meta_lead_ads') return true;
+  return (
+    payload.utm_source?.trim().toLowerCase() === 'facebook' &&
+    (payload.utm_medium === 'lead_ad' || payload.utm_medium === 'lead_form_organic')
+  );
+}
+
 export function websiteExternalId(payload: WebsiteFormPayload): string {
+  const metaId = cleanText(payload.meta_lead_id, 64);
+  if (metaId) return `meta_fwd_${metaId}`;
   const minute = payload.submitted_at
     ? new Date(payload.submitted_at).toISOString().slice(0, 16)
     : new Date().toISOString().slice(0, 16);
@@ -95,6 +114,8 @@ export async function normalizeWebsiteLead(payload: WebsiteFormPayload, clientIp
     ...(payload.email ? { email: payload.email } : {}),
     ...(payload.city ? { city: payload.city } : {}),
     ...(payload.project ? { project: payload.project } : {}),
+    ...(payload.developer ? { developer: payload.developer } : {}),
+    ...(payload.location ? { preferred_location: payload.location } : {}),
     ...(payload.budget ? { budget_band: payload.budget } : {}),
     ...(payload.unit_type ? { unit_type: payload.unit_type } : {}),
     ...(payload.timeline ? { timeline: payload.timeline } : {}),
@@ -104,16 +125,27 @@ export async function normalizeWebsiteLead(payload: WebsiteFormPayload, clientIp
     ...mapped,
   };
 
-  // Honeypot and captcha fields are plumbing, not lead data.
+  // Honeypot, captcha and explicit attribution fields are plumbing, not unmapped lead notes.
   delete unmapped.website;
   delete unmapped.recaptcha_token;
   delete unmapped.consent;
   delete unmapped.consent_text;
+  delete unmapped.source;
+  delete unmapped.meta_lead_id;
+  delete unmapped.ad_id;
+  delete unmapped.ad_name;
+  delete unmapped.form_name;
+  delete unmapped.developer;
+  delete unmapped.location;
+  delete unmapped.fbclid;
 
   const consented = truthy(payload.consent);
+  const metaLead = isForwardedMetaLead(payload);
+  const fbclid = cleanText(payload.fbclid, 200);
+  const fbc = cleanText(payload.fbc, 255) ?? (fbclid ? `fb.1.${Date.now()}.${fbclid}` : null);
 
   return normalizeLead({
-    source: 'website',
+    source: metaLead ? 'meta_lead_ads' : 'website',
     externalId: websiteExternalId(payload),
     /*
      * Deliberately NOT payload.submitted_at. That value comes from the site,
@@ -137,14 +169,18 @@ export async function normalizeWebsiteLead(payload: WebsiteFormPayload, clientIp
       // A Google Ads ad group is what Meta calls an ad set: utm_content carries its ID, homes.me its name.
       adsetId: cleanText(payload.utm_content, 64),
       adsetName: cleanText(payload.adgroup_name, 255),
+      adId: cleanText(payload.ad_id, 64) ?? (metaLead ? cleanText(payload.utm_term, 64) : null),
+      adName: cleanText(payload.ad_name, 255),
       utmTerm: cleanText(payload.utm_term, 160),
       utmContent: cleanText(payload.utm_content, 160),
       landingPage: cleanText(payload.page_url, 1024),
       referrer: cleanText(payload.referrer, 1024),
       gclid: cleanText(payload.gclid, 255),
       fbp: cleanText(payload.fbp, 255),
-      fbc: cleanText(payload.fbc, 255),
+      fbc,
       formId: cleanText(payload.form_id, 64),
+      formName: cleanText(payload.form_name, 255),
+      metaLeadId: cleanText(payload.meta_lead_id, 64),
       clientIp,
       clientUserAgent: cleanText(userAgent, 512),
     },

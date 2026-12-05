@@ -17,7 +17,7 @@ import {
   answerTap, callQueue, CALL_OUTCOMES, finishCall, logTap, startCall, TAP_RESULTS,
 } from '../../v2/calls.js';
 import {
-  agentsWithLoad, cameBack, freeLeads, importedLeads, mayTakeFreeLeads, shareLeads,
+  agentsWithLoad, cameBack, forAgentIncoming, freeLeads, importedLeads, mayTakeFreeLeads, shareLeads,
   takeLead, waitingCounts,
 } from '../../v2/incoming.js';
 import { query, queryOne } from '../../db/client.js';
@@ -290,9 +290,14 @@ v2Router.get(
     ]);
     if (user.role === 'agent') {
       /* `canTake` false: the owner hands out new leads, so the screen shows
-         them without a Take button (the server refuses the take anyway). */
+         them without a Take button (the server refuses the take anyway).
+         Strip phone numbers so an agent cannot scrape unassigned buyers. */
       res.json({
-        role: 'agent', free, imported, counts, canTake: await mayTakeFreeLeads(user.role),
+        role: 'agent',
+        free: forAgentIncoming(free),
+        imported: forAgentIncoming(imported),
+        counts,
+        canTake: await mayTakeFreeLeads(user.role),
       });
       return;
     }

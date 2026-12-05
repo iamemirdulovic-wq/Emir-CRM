@@ -1,7 +1,13 @@
 import { execute, query, queryOne, withTransaction } from '../db/client.js';
+import type { PoolConnection } from 'mysql2/promise';
 import { badRequest, forbidden, notFound } from '../lib/errors.js';
 import { writeAudit, type AuditActor } from '../audit/audit.js';
+import { logger, errorContext } from '../lib/logger.js';
 import { notify } from '../messaging/notify.js';
+import { recordAssignment } from '../routing/assignments.js';
+import { emailAgentAboutLead } from '../routing/new-lead-email.js';
+import { armSlaTimer } from '../workflows/workflow-a.js';
+import { armWorkflowB } from '../workflows/workflow-b.js';
 import type { SessionUser } from '../auth/sessions.js';
 import { countedAgentSql } from '../users/counting.js';
 import { routingSettings } from '../routing/settings.js';
@@ -173,6 +179,11 @@ export async function agentsWithLoad(): Promise<Array<{
  * out by itself; when the owner hands them out, a free lead waits for the
  * owner's choice, the same rule as `whoMayPlace` on the old Incoming.
  */
+/** Strip raw client phone numbers before returning unassigned leads to an agent. */
+export function forAgentIncoming<T extends { phone: string | null }>(rows: T[]): T[] {
+  return rows.map((lead) => ({ ...lead, phone: null }));
+}
+
 export async function mayTakeFreeLeads(role: string): Promise<boolean> {
   if (role === 'owner' || role === 'admin') return true;
   return (await routingSettings()).autoAssign;
@@ -230,10 +241,25 @@ export async function takeLead(
         WHERE opportunity_id = ? AND resolved_at IS NULL`,
       [user.id, opportunityId], tx,
     );
+    await recordAssignment(tx as PoolConnection, {
+      opportunityId,
+      contactId: before.contact_id,
+      agentUserId: user.id,
+      assignedByUserId: user.id,
+    });
     return true;
   });
 
-  if (!result) throw forbidden('Somebody was quicker — that lead already has an agent.');
+  if (!result) throw forbidden('Somebody was quicker - that lead already has an agent.');
+
+  await armWorkflowB(before.contact_id, opportunityId)
+    .catch((err: unknown) => logger.warn('could not arm workflow B on take', errorContext(err)));
+  await armSlaTimer({
+    opportunityId,
+    contactId: before.contact_id,
+    assignedUserId: user.id,
+    phase: 'action',
+  }).catch((err: unknown) => logger.warn('could not arm action timer on take', errorContext(err)));
 
   await writeAudit({
     actor,
@@ -274,6 +300,7 @@ export async function shareLeads(
   const shareable = rows.filter((r) => Number(r.is_vip) !== 1);
 
   const counts = new Map(input.agentUserIds.map((id) => [id, 0]));
+  const givenRows: Array<{ agentUserId: string; opportunityId: string; contactId: string }> = [];
   let given = 0;
 
   for (const [index, lead] of shareable.entries()) {
@@ -297,22 +324,50 @@ export async function shareLeads(
           WHERE opportunity_id = ? AND resolved_at IS NULL`,
         [actor.userId, lead.id], tx,
       );
+      await recordAssignment(tx as PoolConnection, {
+        opportunityId: lead.id,
+        contactId: lead.contact_id,
+        agentUserId,
+        assignedByUserId: actor.userId,
+      });
       return true;
     });
     if (!done) continue;
     counts.set(agentUserId, (counts.get(agentUserId) ?? 0) + 1);
+    givenRows.push({ agentUserId, opportunityId: lead.id, contactId: lead.contact_id });
     given += 1;
+  }
+
+  for (const item of givenRows) {
+    await armWorkflowB(item.contactId, item.opportunityId)
+      .catch((err: unknown) => logger.warn('could not arm workflow B on share', errorContext(err)));
+    await armSlaTimer({
+      opportunityId: item.opportunityId,
+      contactId: item.contactId,
+      assignedUserId: item.agentUserId,
+      phase: 'action',
+    }).catch((err: unknown) => logger.warn('could not arm action timer on share', errorContext(err)));
   }
 
   for (const [agentUserId, n] of counts) {
     if (n === 0) continue;
+    const first = givenRows.find((r) => r.agentUserId === agentUserId);
     await notify({
       userId: agentUserId,
       type: 'lead_assigned',
       title: `${n} new ${n === 1 ? 'lead' : 'leads'} for you`,
       body: 'They are in your leads now.',
-      link: '/v2/leads?tab=new',
+      link: n === 1 && first ? `/v2/leads/${first.opportunityId}` : '/v2/leads?tab=new',
+      ...(first ? { contactId: first.contactId, opportunityId: first.opportunityId } : {}),
+      priority: 'high',
     }).catch(() => undefined);
+    if (n === 1 && first) {
+      void emailAgentAboutLead({
+        contactId: first.contactId,
+        opportunityId: first.opportunityId,
+        agentUserId,
+      }).catch((err: unknown) => logger.warn('agent lead email failed on share', errorContext(err)));
+    }
   }
 
   await writeAudit({
