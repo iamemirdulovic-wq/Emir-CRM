@@ -943,7 +943,14 @@ Three things about that port that have each already cost a day:
   because every push here is a release. There are two migrations numbered
   `0038` and they must stay that way; `DECISIONS.md` says why and what the
   safe alternative is.
-- **Production is MariaDB; your tests are MySQL 8.** This has now caused two
+- **Backups go off the server every night.** `backup.nightly` (02:00 Dubai)
+  writes a locked dump; the Worker in `deploy/backup-worker` pulls it into
+  Cloudflare R2 and emails if a night is missing. `docs/BACKUPS.md` is the
+  whole story, including restoring. The server holds no secret for this, only
+  the public keys in `server/src/backup/keys.ts`; never put an R2 key here.
+- **Production is MariaDB, and since Dec 7, 2026 so is CI** (`mariadb:11.8`
+  in `ci.yml`; locally, run the suite against a MariaDB container). Before
+  that the tests ran on MySQL 8, and this caused two
   500s that were green in every test: the KPI endpoint (an aggregate alias in
   HAVING, which MySQL allows and MariaDB rejects) and the calendar, which
   passed the browser's raw `2026-12-01T00:00:00.000Z` straight into

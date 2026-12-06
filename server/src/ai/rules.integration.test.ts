@@ -12,6 +12,7 @@ import {
   type Viewer,
 } from './rules.js';
 import { TUNING } from './rules.js';
+import { TODAY } from '../v2/dubai.js'; // Dubai's date, as the code reads it: CURDATE() is the server's (UTC) date, a day behind until 04:00 Dubai.
 
 /**
  * Homes AI against a real database.
@@ -364,7 +365,7 @@ describeWithDb('Homes AI rules', () => {
     );
     await execute('INSERT INTO desk_members (desk_id, user_id) VALUES (?, ?)', [deskId, agent.id]);
     await execute(
-      'INSERT INTO attendance (id, user_id, on_date, kind) VALUES (?, ?, CURDATE(), ?)',
+      `INSERT INTO attendance (id, user_id, on_date, kind) VALUES (?, ?, ${TODAY}, ?)`,
       [newId(), agent.id, 'office'],
     );
 
@@ -405,7 +406,7 @@ describeWithDb('Homes AI rules', () => {
     const agent = await createTestUser({ role: 'agent' });
     await execute(
       `INSERT INTO leave_requests (id, user_id, kind, from_date, to_date, status)
-       VALUES (?, ?, 'annual', CURDATE(), CURDATE(), 'approved')`,
+       VALUES (?, ?, 'annual', ${TODAY}, ${TODAY}, 'approved')`,
       [newId(), agent.id],
     );
 

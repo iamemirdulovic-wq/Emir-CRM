@@ -84,6 +84,12 @@ const SCHEDULES: Schedule[] = [
    * agent is actually waiting for.
    */
   { name: 'ai_review', type: 'ai.review_sweep', everyMinutes: 60, atDubaiHour: 3 },
+  /*
+   * The nightly backup. 02:00 Dubai: the quietest hour, and an hour before
+   * the AI review starts its own batch. The off-site copier collects it from
+   * 02:30, and emails if by 06:00 there is still none for the day.
+   */
+  { name: 'backup_nightly', type: 'backup.nightly', everyMinutes: 60, atDubaiHour: 2 },
 ];
 
 /** Dubai is UTC+4 all year, so there is no DST to think about. */

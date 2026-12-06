@@ -10,14 +10,18 @@ jobs:
     runs-on: ubuntu-latest
 
     services:
-      mysql:
-        image: mysql:8.0
+      # Production (Hostinger) runs MariaDB, not MySQL. The tests ran on MySQL 8
+      # until Dec 7, 2026 and two live 500s got through that way (CLAUDE.md,
+      # "Production is MariaDB"). Keep this on the series production runs: the
+      # nightly backup records the live server's VERSION() in every manifest.
+      mariadb:
+        image: mariadb:11.8
         env:
-          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
-          MYSQL_DATABASE: emir_crm_test
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: 'yes'
+          MARIADB_DATABASE: emir_crm_test
         ports: ['3306:3306']
         options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=10

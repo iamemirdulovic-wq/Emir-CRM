@@ -1,0 +1,21 @@
+{
+  // crm.homes.me's off-site backup copier. See src/index.js and docs/BACKUPS.md.
+  // Deployed by hand from this folder: npx wrangler deploy
+  // Secrets (never in this file): SIGNING_KEY, ALERT_TO.
+  "name": "crm-homes-me-backup",
+  "main": "src/index.js",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": false,
+  "triggers": {
+    // Dubai is UTC+4: 02:30, 03:30, 04:30, 05:30 Dubai collect; 06:30 collects
+    // and, if there is still nothing for the day, sends the alert.
+    "crons": ["30 22,23,0,1 * * *", "30 2 * * *"]
+  },
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "crm-homes-me-backups" }],
+  "send_email": [{ "name": "EMAIL" }],
+  "vars": {
+    "CRM_URL": "https://crm.homes.me",
+    "ALERT_FROM": "backups@notify.homes.me"
+  },
+  "observability": { "enabled": true }
+}

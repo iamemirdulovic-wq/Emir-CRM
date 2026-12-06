@@ -36,6 +36,7 @@ import { runCampaignBatch } from '../email/campaigns.js';
 import { sendOwnerSummary } from '../activity/send-owner-summary.js';
 import { runWallDaily } from '../wall/auto.js';
 import { runChecks } from '../v2/health-checks.js';
+import { runBackup } from '../backup/store.js';
 
 export type JobHandler = (payload: Record<string, unknown>) => Promise<unknown>;
 
@@ -425,6 +426,13 @@ export const HANDLERS: Record<JobType, JobHandler> = {
       checked: measured.length,
       notFine: measured.filter((one) => one.state !== 'ok').map((one) => one.service),
     };
+  },
+
+  /* A failure throws, so the job is retried and the error lands in
+     last-run.json, which is what the off-site copier emails about. */
+  'backup.nightly': async () => {
+    const made = await runBackup('nightly');
+    return { id: made.id, bytes: made.bytes, tables: made.tables, rows: made.rows };
   },
 
   'maintenance.cleanup': async () => {

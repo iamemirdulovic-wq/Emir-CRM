@@ -458,7 +458,7 @@ describeWithDb('bulk import (integration)', () => {
   it('leaves no imported lead waiting to be taken away', async () => {
     const stuck = await query<{ id: string }>(
       `SELECT j.id FROM jobs j
-         JOIN import_rows ir ON ir.opportunity_id = j.payload ->> '$.opportunityId'
+         JOIN import_rows ir ON ir.opportunity_id = JSON_UNQUOTE(JSON_EXTRACT(j.payload, '$.opportunityId'))
         WHERE j.status = 'pending'
           AND j.type IN ('workflow.a.sla_check', 'workflow.a.sla_reminder')`,
     );

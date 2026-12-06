@@ -42,6 +42,11 @@ export const JOB_TYPES = [
    * something actually records a sample that often.
    */
   'health.check',
+  /**
+   * The nightly backup, at 02:00 Dubai: a locked dump on disk that
+   * deploy/backup-worker then copies off the server to Cloudflare R2.
+   */
+  'backup.nightly',
 ] as const;
 
 export type JobType = (typeof JOB_TYPES)[number];

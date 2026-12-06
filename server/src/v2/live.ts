@@ -120,8 +120,14 @@ function hourRange(
   if (nowHour > last) last = nowHour;
   if (nowHour < first) first = nowHour;
   /* A chart of 24 columns on a phone is 24 unreadable slivers. Trimmed from
-     the front, because the end is where "now" is and now is the point. */
-  if (last - first > 15) first = last - 15;
+     the front, because in the working day the end is where "now" is and now
+     is the point. Before the office opens "now" is at the FRONT (a 3am call
+     with a 19:00 close), and trimming the front dropped this hour and the
+     call in it; then the far end goes instead. */
+  if (last - first > 15) {
+    if (nowHour >= last - 15) first = last - 15;
+    else last = first + 15;
+  }
   const out: number[] = [];
   for (let hour = first; hour <= last; hour += 1) out.push(hour);
   return out;

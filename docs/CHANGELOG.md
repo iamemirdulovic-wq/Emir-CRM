@@ -2,6 +2,13 @@
 
 All notable changes to the homes.me CRM, newest first. One entry per build phase.
 
+## Nightly off-site backups, and CI on MariaDB
+
+7 December. Two safety gaps from the Dec 6 architecture review:
+
+- **Backups leave the server every night.** Job `backup.nightly` (02:00 Dubai) dumps the database in Node (`server/src/backup/dump.ts`, one consistent snapshot, no `mysqldump` needed), gzips it and locks it to an RSA public key (`.crmbk`, AES-256-GCM). The Worker `deploy/backup-worker` collects it into Cloudflare R2 over Ed25519-signed requests (`/api/ops/backup/*`): 14 daily copies, 8 weekly (Fridays), and an email if a night is missing by 06:30. The server holds no secret and cannot read its own backups. Restore: `npm run restore-backup --workspace=server`; `docs/BACKUPS.md` has the procedure. The restore round trip (every table's CHECKSUM identical) runs in CI.
+- **CI runs on MariaDB 11.8, not MySQL 8.** Production is MariaDB. On MariaDB the suite found one MySQL-only query (`->>` in the import test) and, run at 03:00 Dubai, three clock-window failures that MySQL shared: two tests inserted `CURDATE()` (UTC) for "today in Dubai", and the "Calls today" chart (Home and Team live) trimmed its 15-hour window from the front even when "now" was the front, so a call before opening time vanished from the chart.
+
 ## Client presentations in the CRM (`/v2/presentations`)
 
 5 December. Brings the custom PDF client presentation builder from `homes.me/studio/presentations` into the CRM (`Projects -> Presentations`, `/v2/presentations`, and one-tap `Presentation` on every lead page):

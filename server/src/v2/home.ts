@@ -590,7 +590,11 @@ function homeHourRange(
   }
   if (nowHour > last) last = nowHour;
   if (nowHour < first) first = nowHour;
-  if (last - first > 15) first = last - 15;
+  /* Never trim away this hour: see the same function in live.ts. */
+  if (last - first > 15) {
+    if (nowHour >= last - 15) first = last - 15;
+    else last = first + 15;
+  }
   const out: number[] = [];
   for (let hour = first; hour <= last; hour += 1) out.push(hour);
   return out;

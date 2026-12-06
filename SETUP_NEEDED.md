@@ -119,8 +119,14 @@ just before it changes anything. You only need to check it is working.
 4. Restart the CRM from hPanel
 
 **Where the backups are kept:** a folder called `crm-backups`, next to the CRM
-folder on the server. The last 14 are kept. Turn on **hPanel → Backups** as
-well, so you have a copy off the machine.
+folder on the server. The last 14 are kept.
+
+**Nothing to do for the nightly copy (since Dec 7, 2026).** Every night at
+2:00 AM the CRM also makes a locked copy of everything, and a separate service
+on Cloudflare takes it off the server by 6:30 AM: one a day for two weeks, one
+a week for two months. If a night's copy is missing, an email says so and why.
+Nothing needs a password or a setting from you. `docs/BACKUPS.md` has the
+detail, including how to restore.
 
 ---
 

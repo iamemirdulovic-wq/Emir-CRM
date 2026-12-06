@@ -15,7 +15,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "demo": "tsx src/db/demo.ts"
+    "demo": "tsx src/db/demo.ts",
+    "restore-backup": "tsx src/backup/restore-cli.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",

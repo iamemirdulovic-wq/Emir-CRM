@@ -54,6 +54,7 @@ import { searchRouter } from './routes/search.js';
 import { companyRouter } from './routes/company.js';
 import { prefsRouter } from './routes/prefs.js';
 import { onboardingRouter } from './routes/onboarding.js';
+import { backupOpsRouter } from './routes/backup-ops.js';
 
 /**
  * Webhook routes need the exact bytes that were signed, so we stash the raw
@@ -164,6 +165,13 @@ export function createApp(): Express {
   app.use('/api/public', publicLeadsRouter);
   /* The script tag the website embeds, served from the same router. */
   app.use('/embed', publicLeadsRouter);
+
+  /*
+   * The off-site backup copier (deploy/backup-worker). Signed requests only,
+   * no session: see routes/backup-ops.ts. A handful of calls a night.
+   */
+  app.use('/api/ops/backup', rateLimit({ max: 30, windowMs: 60 * 1000 }));
+  app.use('/api/ops/backup', backupOpsRouter);
 
   app.use('/api/setup', setupRouter);
   app.use('/api/auth', authRouter);
