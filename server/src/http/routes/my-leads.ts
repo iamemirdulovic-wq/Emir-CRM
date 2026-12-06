@@ -447,7 +447,7 @@ myLeadsRouter.get(
     const offset = (params.page - 1) * params.pageSize;
 
     const rows = await query<Record<string, unknown>>(
-      `${SELECT} WHERE ${clause} ORDER BY ${definition.orderBy} LIMIT ${params.pageSize} OFFSET ${offset}`,
+      `${SELECT} WHERE ${clause} ORDER BY ${definition.orderBy}, o.id ASC LIMIT ${params.pageSize} OFFSET ${offset}`,
       args,
     );
     /* The one field every list gains: the call-results contract, §3. Null on
@@ -657,7 +657,7 @@ myLeadsRouter.get(
 
     const rows = await query<Record<string, unknown>>(
       `${SELECT} WHERE ${[definition.where, ...where].join(' AND ')}
-        ORDER BY ${definition.orderBy} LIMIT ${EXPORT_LIMIT}`,
+        ORDER BY ${definition.orderBy}, o.id ASC LIMIT ${EXPORT_LIMIT}`,
       args,
     );
 
@@ -878,7 +878,7 @@ myLeadsRouter.get(
       `SELECT o.id FROM opportunities o
          JOIN contacts c ON c.id = o.contact_id AND c.deleted_at IS NULL
         WHERE ${[definition.where, ...where].join(' AND ')}
-        ORDER BY ${definition.orderBy}
+        ORDER BY ${definition.orderBy}, o.id ASC
         LIMIT ${MOVE_LIMIT}`,
       args,
     );

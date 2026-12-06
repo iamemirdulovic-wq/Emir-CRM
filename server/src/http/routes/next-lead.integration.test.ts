@@ -65,6 +65,11 @@ describeWithDb('walking the leads with Next lead', () => {
   /* Phones are unique across the whole CRM, so the counter has to be too:
      two agents each given three leads is six different people. */
   let phoneSeq = 0;
+  /* Every lead gets this exact `created_at`. NOW(3) only tied when the inserts
+     fell in one millisecond, which CI's MariaDB managed on Dec 7, 2026 and a
+     laptop never did: the list then came back in a different order from the
+     walk, because only the walk had the `o.id` tiebreaker. */
+  const SAME_INSTANT = new Date(Date.now() - 60 * 60 * 1000);
 
   async function leadsForAgent(owner: string, count: number): Promise<string[]> {
     const s = await stage();
@@ -80,8 +85,8 @@ describeWithDb('walking the leads with Next lead', () => {
       await execute(
         `INSERT INTO opportunities
            (id, contact_id, pipeline_id, stage_id, stage_key, owner_user_id, status, title, source, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, 'open', ?, 'csv_import', NOW(3))`,
-        [opportunityId, contactId, s.pipeline_id, s.id, s.key, owner, `Lead ${i}`],
+         VALUES (?, ?, ?, ?, ?, ?, 'open', ?, 'csv_import', ?)`,
+        [opportunityId, contactId, s.pipeline_id, s.id, s.key, owner, `Lead ${i}`, SAME_INSTANT],
       );
       ids.push(opportunityId);
     }
