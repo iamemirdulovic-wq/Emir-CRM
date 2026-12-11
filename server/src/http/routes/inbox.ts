@@ -10,6 +10,7 @@ import { badRequest, forbidden, notFound } from '../../lib/errors.js';
 import { newId } from '../../lib/ids.js';
 import { REPLY_LOCK_MS } from '../../config/constants.js';
 import { assertCanViewContact } from '../../services/contacts.js';
+import { seesUnassignedLeads } from '../../routing/settings.js';
 import { sendWhatsApp } from '../../messaging/send.js';
 import { sendEmail } from '../../messaging/email/send.js';
 import { isTemplateApproved } from '../../messaging/templates/sync.js';
@@ -36,6 +37,7 @@ inboxRouter.get(
     const user = currentUser(req);
     const params = listSchema.parse(req.query);
     const visible = await visibleUserIds(user);
+    const seesPool = await seesUnassignedLeads(user.role);
 
     if (params.filter === 'all' && !isManagerOrAbove(user.role)) {
       throw forbidden('Only managers and above can see every conversation');
@@ -49,11 +51,12 @@ inboxRouter.get(
       where.push('cv.assigned_user_id = ?');
       args.push(user.id);
     } else if (params.filter === 'unassigned') {
-      where.push('cv.assigned_user_id IS NULL');
+      /* A broker sees no unassigned thread while the owner hands out leads. */
+      where.push(seesPool ? 'cv.assigned_user_id IS NULL' : '1=0');
     } else {
       // "All" still respects the viewer's data scope.
       const scope = ownerPredicate('cv.assigned_user_id', visible);
-      where.push(visible === null ? '1=1' : `(${scope.sql} OR cv.assigned_user_id IS NULL)`);
+      where.push(visible === null ? '1=1' : seesPool ? `(${scope.sql} OR cv.assigned_user_id IS NULL)` : scope.sql);
       args.push(...scope.params);
     }
 

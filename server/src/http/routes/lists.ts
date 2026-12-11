@@ -14,6 +14,7 @@ import { stopSequence } from '../../workflows/workflow-b.js';
 import { toCsvRow } from '../../imports/csv.js';
 import { describeFilter, listFilterSchema } from '../../lists/filters.js';
 import { addToList, listMembers, removeFromList, runBulkAction } from '../../lists/store.js';
+import { seesUnassignedLeads } from '../../routing/settings.js';
 
 export const listsRouter = Router();
 listsRouter.use(requireAuth, blockUntilPasswordChanged);
@@ -48,10 +49,11 @@ listsRouter.get(
      * thousands.
      */
     const visible = await visibleUserIds(currentUser(_req));
+    const pool = await seesUnassignedLeads(currentUser(_req).role);
     const counted = await Promise.all(items.map(async (row) => {
       if (row.kind !== 'smart') return Number(row.member_count ?? 0);
       try {
-        const { total } = await listMembers(String(row.id), visible, { limit: 1 });
+        const { total } = await listMembers(String(row.id), visible, { limit: 1, pool });
         return total;
       } catch {
         /* A filter that no longer parses should not take the whole page down. */
@@ -145,7 +147,8 @@ listsRouter.get(
     const params = z
       .object({ limit: z.coerce.number().int().min(1).max(500).default(100), offset: z.coerce.number().int().min(0).default(0) })
       .parse(req.query);
-    const result = await listMembers(String(req.params.id), await visibleUserIds(user), params);
+    const pool = await seesUnassignedLeads(user.role);
+    const result = await listMembers(String(req.params.id), await visibleUserIds(user), { ...params, pool });
     res.json(result);
   }),
 );

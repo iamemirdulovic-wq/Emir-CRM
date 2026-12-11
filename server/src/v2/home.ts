@@ -8,6 +8,7 @@ import { DAY_END, DAY_START, DUBAI, TODAY } from './dubai.js';
 import { STAGE_STRIP } from './dashboard.js';
 import { countedAgentSql } from '../users/counting.js';
 import { recordBannerViews } from './banners.js';
+import { seesUnassignedLeads } from '../routing/settings.js';
 
 /**
  * Everything the home screen shows, in one answer.
@@ -383,10 +384,13 @@ export async function agentHome(user: SessionUser, seenIp: string | null): Promi
   ] = await Promise.all([
     dayState(me, seenIp),
     leadTabCounts([me]),
-    queryOne<{ n: number }>(
-      `SELECT COUNT(*) AS n FROM opportunities
-        WHERE status = 'open' AND owner_user_id IS NULL AND deleted_at IS NULL`,
-    ),
+    /* No count of unassigned leads for a broker while the owner hands them out. */
+    seesUnassignedLeads(user.role).then((sees) => (sees
+      ? queryOne<{ n: number }>(
+        `SELECT COUNT(*) AS n FROM opportunities
+          WHERE status = 'open' AND owner_user_id IS NULL AND deleted_at IS NULL`,
+      )
+      : { n: 0 })),
     /*
      * The day's work, counted from what was actually recorded. Calls come
      * from `call_logs`, which the dialler writes; messages from

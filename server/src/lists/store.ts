@@ -66,7 +66,7 @@ function asFilter(raw: unknown): ListFilter {
 export async function listMembers(
   listId: string,
   visible: string[] | null,
-  options: { limit?: number; offset?: number } = {},
+  options: { limit?: number; offset?: number; pool?: boolean } = {},
   exec: Executor = getPool(),
 ): Promise<{ items: ListMemberRow[]; total: number }> {
   const list = await queryOne<ListRecord>('SELECT * FROM lists WHERE id = ?', [listId], exec);
@@ -74,8 +74,11 @@ export async function listMembers(
 
   const scope = ownerPredicate('c.owner_user_id', visible);
   // An unowned lead is in the pool and visible to everyone; scoping it away
-  // would hide the shared queue from the people meant to work it.
-  const scopeSql = visible === null ? '1=1' : `(${scope.sql} OR c.owner_user_id IS NULL)`;
+  // would hide the shared queue from the people meant to work it. Not while
+  // the owner hands out leads: then `pool` is false for a broker, and they see
+  // only their own (`seesUnassignedLeads`).
+  const pool = options.pool ?? true;
+  const scopeSql = visible === null ? '1=1' : pool ? `(${scope.sql} OR c.owner_user_id IS NULL)` : scope.sql;
 
   const limit = Math.min(Math.max(options.limit ?? 100, 1), 500);
   const offset = Math.max(options.offset ?? 0, 0);

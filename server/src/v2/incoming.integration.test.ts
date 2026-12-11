@@ -198,6 +198,48 @@ describeWithDb('incoming', () => {
     expect(row?.owner_user_id, 'the lead still waits for the owner').toBeNull();
   });
 
+  it('a broker sees no unassigned lead while the owner hands them out', async () => {
+    /*
+     * George, Dec 11, 2026: brokers could read every new lead (name, project,
+     * budget) on Incoming before Emir or an admin gave it to anyone. In
+     * hand-out mode a broker sees none of them anywhere: not the list, not a
+     * count, not the inbox's Unassigned threads. The owner still sees all.
+     */
+    await saveSetting({ userId: null, role: 'automation' }, 'ROUTING_AUTO_ASSIGN', '0');
+    const agent = await createTestUser({ role: 'agent' });
+    const boss = await createTestUser({ role: 'owner' });
+    const lead = await freeLead({ source: 'website' });
+    await freeLead({ source: 'csv_import' });
+    const contact = await queryOne<{ contact_id: string }>(
+      'SELECT contact_id FROM opportunities WHERE id = ?', [lead],
+    );
+    await execute(
+      'INSERT INTO conversations (id, contact_id, assigned_user_id) VALUES (?, ?, NULL)',
+      [newId(), contact!.contact_id],
+    );
+    const cookie = await signIn(base, agent);
+
+    const list = await (await send('GET', '/api/v2/incoming', cookie)).json() as {
+      free: unknown[]; imported: unknown[]; counts: { fresh: number; imported: number };
+    };
+    expect(list.free, 'no new lead on Incoming').toHaveLength(0);
+    expect(list.imported, 'no imported one either').toHaveLength(0);
+    expect(list.counts).toEqual({ fresh: 0, imported: 0 });
+
+    const badges = await (await send('GET', '/api/v2/badges', cookie)).json() as { incoming: number };
+    expect(badges.incoming, 'no count on the menu').toBe(0);
+
+    const inbox = await (await send('GET', '/api/inbox?filter=unassigned', cookie)).json() as {
+      items?: unknown[];
+    };
+    expect(inbox.items ?? [], 'no unassigned thread in the inbox').toHaveLength(0);
+
+    const owner = await (await send('GET', '/api/v2/incoming', await signIn(base, boss))).json() as {
+      free: Array<{ id: string }>;
+    };
+    expect(owner.free.map((one) => one.id), 'the owner still sees it').toContain(lead);
+  });
+
   it('taking a lead moves the contact and the conversation too', async () => {
     const agent = await createTestUser({ role: 'agent' });
     const lead = await freeLead();

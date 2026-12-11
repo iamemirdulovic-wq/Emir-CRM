@@ -22,6 +22,7 @@ import {
 } from '../../v2/incoming.js';
 import { query, queryOne } from '../../db/client.js';
 import { visibleUserIds } from '../../auth/scope.js';
+import { seesUnassignedLeads } from '../../routing/settings.js';
 import { isLeadTab, type LeadTab } from '../../leads/tabs.js';
 import {
   allLeave, answerLeave, askForLeave, cancelLeave, LEAVE_KINDS, leaveTakenThisYear, myLeave,
@@ -287,6 +288,14 @@ v2Router.get(
   '/incoming',
   asyncHandler(async (req: Request, res: Response) => {
     const user = currentUser(req);
+    /* Owner hands out new leads: a broker sees none of them until one is
+       given to them (George, Dec 11, 2026). Not the names, not the count. */
+    if (!(await seesUnassignedLeads(user.role))) {
+      res.json({
+        role: 'agent', free: [], imported: [], counts: { fresh: 0, imported: 0 }, canTake: false,
+      });
+      return;
+    }
     /* Two lists, not one: see `freeLeads` for why a fresh lead must never
        share a capped list with a pile of imports. `counts` is the real total
        of each, since both queries stop at 200. */
@@ -351,6 +360,7 @@ v2Router.get(
   asyncHandler(async (req: Request, res: Response) => {
     const user = currentUser(req);
     const isAgent = user.role === 'agent';
+    const seesFree = await seesUnassignedLeads(user.role);
     const [followups, free, transfers, tasks, leave] = await Promise.all([
       /*
        * Follow-ups opens the Tasks page's Follow-ups tab, which lists the
@@ -365,10 +375,12 @@ v2Router.get(
             AND ${OPEN_TASK} AND t.due_at < NOW(3)`,
         [user.id],
       ),
-      queryOne<{ n: number }>(
-        `SELECT COUNT(*) AS n FROM opportunities
-          WHERE status = 'open' AND owner_user_id IS NULL AND deleted_at IS NULL`,
-      ),
+      seesFree
+        ? queryOne<{ n: number }>(
+          `SELECT COUNT(*) AS n FROM opportunities
+            WHERE status = 'open' AND owner_user_id IS NULL AND deleted_at IS NULL`,
+        )
+        : Promise.resolve({ n: 0 }),
       queryOne<{ n: number }>(
         isAgent
           ? "SELECT COUNT(*) AS n FROM lead_transfers WHERE to_user_id = ? AND status = 'pending'"

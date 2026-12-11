@@ -240,3 +240,18 @@ export async function saveRoutingSettings(
     await saveSetting(actor, 'ROUTING_QUIET_END', next.quietEnd, exec);
   }  return next;
 }
+
+/**
+ * May this person see leads nobody has been given yet?
+ *
+ * While "Give new leads to an agent automatically" is off, the owner hands
+ * every new lead out by hand, and George asked on Dec 11, 2026 that brokers
+ * not see those leads at all until then: not on Incoming, not as a count, not
+ * in the inbox's Unassigned filter, not in a list. Owner, admin and managers
+ * still see them (managers can share them out). With the switch on, the pool
+ * is open to agents again, as it was built.
+ */
+export async function seesUnassignedLeads(role: string, exec: Executor = getPool()): Promise<boolean> {
+  if (role !== 'agent') return true;
+  return (await routingSettings(exec)).autoAssign;
+}
