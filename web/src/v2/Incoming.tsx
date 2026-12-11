@@ -123,18 +123,16 @@ function AgentWaitView({ free }: { free: FreeLead[] }) {
     <div className="p-incoming v2-incoming">
       <div className="d-inc-grid">
         <div>
-          <div className="d-sumline">
-            <b className="d-num">{free.length}</b>
-            <span className="d-label">
-              {free.length === 1 ? 'lead waits' : 'leads wait'} for the owner to give it to an agent
-            </span>
-          </div>
+          {/* Since Dec 11, 2026 the server sends a broker no waiting lead at
+              all in this mode, so a count here would always read 0 and say
+              nothing is waiting when plenty is. No count, and words that
+              stay true however many leads the owner holds. */}
           {free.length === 0 ? (
             <div className="d-card">
               <div className="d-empty">
                 <span className="d-ic"><Icon name="inbox" size={26} /></span>
-                <b>Incoming is empty</b>
-                <p>Every lead has an agent.</p>
+                <b>Nothing for you here yet</b>
+                <p>New leads go to the owner first. When one is given to you, it shows up in My leads.</p>
                 <Link className="d-btn d-sm" to="/v2/leads">Open My leads</Link>
               </div>
             </div>
